@@ -3,6 +3,7 @@ routes:
   - id: fde-api
     uris:
       - /api/*
+      - /auth/*
       - /oauth/*
       - /.well-known/*
       - /oidc/*
