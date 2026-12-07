@@ -1,0 +1,46 @@
+routes:
+  # Backend API, OIDC & Health endpoints
+  - id: fde-api
+    uris:
+      - /api/*
+      - /oauth/*
+      - /.well-known/*
+      - /oidc/*
+      - /healthz
+      - /config.js
+    upstream_id: fde-api-upstream
+    plugins:
+      request-id:
+        include_in_response: true
+      limit-req:
+        rate: 100
+        burst: 50
+        key_type: var
+        key: remote_addr
+        rejected_code: 429
+      # Optional gateway-level JWT / OIDC verification example:
+      # openid-connect:
+      #   client_id: "admin-web"
+      #   client_secret: ""
+      #   discovery: "http://api:8080/.well-known/openid-configuration"
+      #   bearer_only: true
+      #   set_userinfo_header: true
+
+  # Frontend SPA static assets served by Nginx
+  - id: fde-web
+    uris:
+      - /*
+    upstream_id: fde-web-upstream
+
+upstreams:
+  - id: fde-api-upstream
+    type: roundrobin
+    nodes:
+      "api:8080": 1
+
+  - id: fde-web-upstream
+    type: roundrobin
+    nodes:
+      "web:80": 1
+
+#END

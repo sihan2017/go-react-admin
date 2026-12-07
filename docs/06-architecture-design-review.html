@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Go React Admin · 架构设计与评审</title>
+  <style>
+    :root {
+      --canvas:#f4f7fb; --paper:#fff; --ink:#132744; --muted:#4b607c; --line:#d9e3f0;
+      --navy:#122e56; --blue:#2054a5; --pale:#edf4ff; --teal:#076b61; --mint:#e7f7f3;
+      --amber:#824a03; --sand:#fff4df;
+      font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      font-size:16px; color:var(--ink); background:var(--canvas); line-height:1.65;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    h1,h2,h3,p,figure { margin:0; }
+    h2,h3 { line-height:1.35; }
+    h2 { font-size:clamp(1.45rem,2.5vw,2rem); letter-spacing:-.02em; }
+    h3 { font-size:1.05rem; }
+    a { color:var(--blue); text-underline-offset:3px; }
+    :focus-visible { outline:3px solid #5187d5; outline-offset:4px; }
+    code { font: .89em "IBM Plex Mono",ui-monospace,monospace; overflow-wrap:anywhere; color:#18487f; }
+    ul,ol { margin:0; padding-left:1.4em; }
+    li+li { margin-top:.5rem; }
+    .wrap { width:min(1200px,calc(100% - 48px)); margin-inline:auto; }
+    .masthead { background:#112b51; color:#f8fbff; }
+    .mast-inner { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,300px); align-items:end; gap:42px; padding:58px 0 48px; }
+    .brand { font-size:.87rem; font-weight:650; letter-spacing:.12em; color:#afcaf4; }
+    h1 { margin:10px 0 14px; font-size:clamp(2rem,4.5vw,3.5rem); font-weight:720; letter-spacing:-.04em; line-height:1.16; }
+    .mast-inner p { max-width:650px; color:#c7d7ef; }
+    .meta { border-top:1px solid #56739b; padding-top:14px; font-size:.9rem; }
+    .layout { display:grid; grid-template-columns:174px minmax(0,1fr); gap:28px; padding:30px 0 58px; }
+    .toc { position:sticky; top:24px; align-self:start; padding:5px 0; }
+    .toc p { color:var(--muted); font-weight:680; font-size:.82rem; }
+    .toc a { display:block; padding:8px 0; width:fit-content; font-size:.91rem; color:var(--navy); text-decoration:none; }
+    .toc a:hover { text-decoration:underline; }
+    main { display:grid; gap:20px; min-width:0; }
+    .paper { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:clamp(20px,3vw,34px); display:grid; gap:18px; scroll-margin-top:20px; }
+    .intro,.note,figcaption { color:var(--muted); }
+    .cols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .cell { padding:14px 16px; border:1px solid var(--line); border-radius:9px; }
+    .cell h3 { margin-bottom:6px; }
+    .cell p { color:var(--muted); font-size:.94rem; }
+    figure { min-width:0; }
+    .figure-scroll,.table-scroll { overflow:auto; }
+    .figure-scroll { background:#f8faff; border:1px solid var(--line); border-radius:10px; padding:8px; }
+    .diagram { display:block; width:100%; min-width:630px; height:auto; }
+    figcaption { margin-top:7px; font-size:.85rem; }
+    svg .group { fill:#eef4fc; stroke:#d6e3f4; }
+    svg .node { fill:#fff; stroke:#c6d7ee; stroke-width:1.3; }
+    svg .primary { fill:#e5efff; stroke:#9bb9e7; stroke-width:1.3; }
+    svg .ok { fill:#e8f6f1; stroke:#97cabd; stroke-width:1.3; }
+    svg .warn { fill:#fff4df; stroke:#e3c392; stroke-width:1.3; }
+    svg .arrow { fill:none; stroke:#55739d; stroke-width:1.8; }
+    svg .dashed { stroke-dasharray:5 5; }
+    svg .label { fill:#163353; font-size:16px; font-weight:690; }
+    svg .detail { fill:#455c78; font-size:13px; }
+    svg .small { fill:#405878; font-size:12px; }
+    svg .section { fill:#174681; font-size:13px; font-weight:680; }
+    table { border-collapse:collapse; width:100%; min-width:540px; text-align:left; font-size:.91rem; }
+    th,td { padding:10px 12px; vertical-align:top; border-bottom:1px solid var(--line); }
+    th { background:var(--pale); font-weight:680; }
+    .finding { border-top:1px solid var(--line); padding-top:15px; display:grid; gap:7px; }
+    .finding h3 { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .finding p { color:var(--muted); }
+    .priority { display:inline-block; border-radius:6px; padding:2px 8px; color:var(--amber); background:var(--sand); font-size:.8rem; }
+    .priority.next { background:var(--mint); color:var(--teal); }
+    .ref { font-size:.84rem; }
+    .callout { background:var(--pale); border-left:4px solid #7ba4dc; padding:12px 15px; }
+    footer { color:var(--muted); font-size:.83rem; padding-bottom:25px; }
+    @media(max-width:900px) {
+      .layout { grid-template-columns:minmax(0,1fr); gap:12px; padding-top:14px; }
+      .toc { display:flex; flex-wrap:wrap; gap:0 16px; align-items:center; position:static; }
+    }
+    @media(max-width:640px) {
+      .wrap { width:calc(100% - 24px); }
+      .mast-inner,.cols { grid-template-columns:minmax(0,1fr); gap:12px; }
+      .mast-inner { padding:28px 0 25px; }
+    }
+    @page { size:A4; margin:11mm; }
+    @media print {
+      :root { background:#fff; font-size:11pt; }
+      .masthead { background:#fff; color:var(--ink); }
+      .mast-inner { padding-top:12px; padding-bottom:15px; }
+      .mast-inner p,.brand { color:var(--muted); }
+      .toc,footer { display:none; }
+      .layout { display:block; padding-top:5px; }
+      .paper { display:block; border:0; padding:12px 0; }
+      .paper>*+* { margin-top:12px; }
+      .figure-scroll,.table-scroll { overflow:visible; }
+      .diagram,table { min-width:0; }
+      figure,.cell,.finding,tr { break-inside:avoid; }
+      h2,h3 { break-after:avoid; }
+      .intro { break-inside:avoid; }
+      p { orphans:2; widows:2; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap mast-inner">
+      <div>
+        <div class="brand">GO REACT ADMIN</div>
+        <h1>架构设计与评审</h1>
+        <p>企业管理底座的应用结构、身份与授权、目录同步、动态模型及部署方式。</p>
+      </div>
+      <p class="meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time><br>基于当前仓库和本地预览</p>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav class="toc" aria-label="目录">
+      <p>目录</p>
+      <a href="#system">系统边界</a>
+      <a href="#access">身份与权限</a>
+      <a href="#directory">组织同步与登录</a>
+      <a href="#models">动态模型</a>
+      <a href="#deploy">部署与验证</a>
+      <a href="#review">架构评审</a>
+    </nav>
+    <main>
+      <section class="paper" id="system" aria-labelledby="system-heading">
+        <h2 id="system-heading">系统边界</h2>
+        <p class="intro">React 管理台与 Go 模块化单体共用一套身份和权限目录。PostgreSQL 存储业务数据与 River 队列。Redis 和 APISIX 按部署方式选用。</p>
+        <figure>
+          <div class="figure-scroll" tabindex="0" aria-label="系统图，可横向滚动">
+            <svg class="diagram" viewBox="0 0 960 480" role="img" aria-labelledby="context-title context-desc">
+              <title id="context-title">系统上下文与运行结构</title>
+              <desc id="context-desc">管理台和 API 调用方进入 Gin。应用包含 IAM、Authz、组织人员、组织同步、动态模型和审计。外部身份源与主数据仅通过适配器接入。PostgreSQL 提供持久化和作业队列，Redis 承载可选驱动。</desc>
+              <defs><marker id="system-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#55739d"/></marker></defs>
+              <rect class="group" x="18" y="118" width="924" height="248" rx="13"/>
+              <text class="section" x="38" y="143">Go / Gin 模块化单体</text>
+              <g class="arrow" marker-end="url(#system-arrow)">
+                <path d="M173 78V100H472V153"/><path d="M472 78V153"/><path d="M785 78V100H671V153"/>
+                <path d="M472 202V226"/><path d="M472 366V408"/><path d="M220 366V389H176V408"/><path class="dashed" d="M728 366V389H784V408"/>
+              </g>
+              <g>
+                <rect class="node" x="34" y="19" width="278" height="59" rx="8"/>
+                <text class="label" x="50" y="43">React 管理台</text><text class="detail" x="50" y="63">登录、权限中心、运营与模型</text>
+                <rect class="node" x="333" y="19" width="278" height="59" rx="8"/>
+                <text class="label" x="349" y="43">API 调用方</text><text class="detail" x="349" y="63">员工应用、服务账号与 Agent</text>
+                <rect class="node" x="632" y="19" width="294" height="59" rx="8"/>
+                <text class="label" x="648" y="43">企业身份源 / 人员主数据</text><text class="detail" x="648" y="63">OIDC / OAuth2 登录与通讯录</text>
+                <rect class="primary" x="34" y="153" width="892" height="49" rx="8"/>
+                <text class="label" x="50" y="175">路由、中间件与外部适配器</text><text class="detail" x="50" y="191">请求 ID、认证、端点准入、审计与上游协议</text>
+              </g>
+              <g>
+                <rect class="node" x="34" y="226" width="282" height="54" rx="8"/>
+                <text class="label" x="48" y="250">IAM · 身份与凭据</text><text class="small" x="48" y="269">密码、SSO、签发与应用接入</text>
+                <rect class="node" x="338" y="226" width="282" height="54" rx="8"/>
+                <text class="label" x="352" y="250">Authz · 授权</text><text class="small" x="352" y="269">权限目录、角色、范围与字段</text>
+                <rect class="node" x="642" y="226" width="284" height="54" rx="8"/>
+                <text class="label" x="656" y="250">Org · 组织人员</text><text class="small" x="656" y="269">组织、岗位、账号与成员关系</text>
+                <rect class="node" x="34" y="293" width="282" height="54" rx="8"/>
+                <text class="label" x="48" y="317">OrgSync · 目录同步</text><text class="small" x="48" y="336">抽样、任务、差异、审批</text>
+                <rect class="node" x="338" y="293" width="282" height="54" rx="8"/>
+                <text class="label" x="352" y="317">Meta · 动态模型</text><text class="small" x="352" y="336">元数据、校验、发布、台账</text>
+                <rect class="node" x="642" y="293" width="284" height="54" rx="8"/>
+                <text class="label" x="656" y="317">Audit · 审计</text><text class="small" x="656" y="336">请求、权限变更与追溯</text>
+              </g>
+              <rect class="ok" x="34" y="408" width="282" height="59" rx="8"/>
+              <text class="label" x="48" y="434">PostgreSQL</text><text class="detail" x="48" y="454">业务数据、权限与迁移</text>
+              <rect class="ok" x="338" y="408" width="282" height="59" rx="8"/>
+              <text class="label" x="352" y="434">River / PostgreSQL</text><text class="detail" x="352" y="454">队列、重试、取消与运行记录</text>
+              <rect class="node" x="642" y="408" width="284" height="59" rx="8"/>
+              <text class="label" x="656" y="434">Redis（可选）</text><text class="detail" x="656" y="454">缓存、KV、限流、事件与锁</text>
+            </svg>
+          </div>
+          <figcaption>应用启动时执行迁移和权限登记，再检查登记的静态路由是否存在。<a href="../server/internal/bootstrap/app.go">启动装配</a></figcaption>
+        </figure>
+        <div class="cols">
+          <div class="cell"><h3>模块内部</h3><p>HTTP 层处理路由与 DTO。应用层编排用例与事务。领域层表达规则和仓储接口。基础设施层实现 PostgreSQL 和外部协议适配器。</p></div>
+          <div class="cell"><h3>跨模块调用</h3><p>从应用服务或装配层注入的端口取数。组织层级、绑定对象查询、SSO 同步目录查询分别通过适配器接入。</p></div>
+        </div>
+      </section>
+
+      <section class="paper" id="access" aria-labelledby="access-heading">
+        <h2 id="access-heading">身份与权限</h2>
+        <p class="intro">用户、服务账号、Agent、API 密钥和限权令牌在服务端统一为 <code>Principal</code>。角色策略描述权限，绑定记录把角色授给具体主体并可限定组织和有效期。</p>
+        <figure>
+          <div class="figure-scroll" tabindex="0" aria-label="授权图，可横向滚动">
+            <svg class="diagram" viewBox="0 0 960 330" role="img" aria-labelledby="access-title access-desc">
+              <title id="access-title">从凭据到数据范围</title>
+              <desc id="access-desc">JWT 或 API 密钥经校验变成 Principal，角色绑定同时提供 API 权限和动作，数据规则、绑定组织、令牌限制与委托权交集形成 AccessPlan。服务端用于 SQL、记录判断和字段投影，前端从 me permissions 获取导航。</desc>
+              <defs><marker id="access-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#55739d"/></marker></defs>
+              <g class="arrow" marker-end="url(#access-arrow)">
+                <path d="M223 75H257"/><path d="M454 75H488"/><path d="M685 75H719"/>
+                <path d="M825 111V164"/><path d="M716 201H669"/><path d="M467 201H421"/>
+                <path class="dashed" d="M356 111V134H132V251"/>
+              </g>
+              <g>
+                <rect class="node" x="24" y="39" width="199" height="72" rx="9"/>
+                <text class="label" x="41" y="68">请求凭据</text><text class="detail" x="41" y="91">Bearer JWT / X-API-Key</text>
+                <rect class="node" x="257" y="39" width="197" height="72" rx="9"/>
+                <text class="label" x="274" y="68">Principal</text><text class="detail" x="274" y="91">租户、主体、委托与约束</text>
+                <rect class="primary" x="488" y="39" width="197" height="72" rx="9"/>
+                <text class="label" x="505" y="68">端点 + 业务动作</text><text class="detail" x="505" y="91">同一角色绑定同时授予</text>
+                <rect class="primary" x="719" y="39" width="217" height="72" rx="9"/>
+                <text class="label" x="736" y="68">范围规则</text><text class="detail" x="736" y="91">本人 / 组织 / 自定义 / 全部</text>
+                <rect class="primary" x="716" y="164" width="220" height="73" rx="9"/>
+                <text class="label" x="733" y="193">求交集</text><text class="detail" x="733" y="216">组织上限、令牌及委托权</text>
+                <rect class="ok" x="467" y="164" width="202" height="73" rx="9"/>
+                <text class="label" x="484" y="193">AccessPlan</text><text class="detail" x="484" y="216">合并有效绑定 + 字段规则</text>
+                <rect class="node" x="269" y="164" width="152" height="73" rx="9"/>
+                <text class="label" x="285" y="193">服务端执行</text><text class="detail" x="285" y="215">SQL、记录、字段</text>
+                <rect class="node" x="24" y="251" width="397" height="52" rx="9"/>
+                <text class="label" x="41" y="274">页面能力</text><text class="small" x="41" y="292">/me/permissions → 菜单、页面、按钮和区块</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption>人员与动态台账使用记录级 <code>AccessPlan</code>。租户级配置主要按端点准入。<a href="../server/internal/modules/authz/application/access.go">访问计划</a></figcaption>
+        </figure>
+        <div class="table-scroll" tabindex="0" aria-label="权限资源表">
+          <table>
+            <thead><tr><th scope="col">资源</th><th scope="col">配置</th><th scope="col">生效位置</th></tr></thead>
+            <tbody>
+              <tr><td>菜单与页面</td><td>权限目录归类与菜单发布</td><td>侧栏、快捷搜索与路由守卫</td></tr>
+              <tr><td>按钮与区块</td><td>控件权限和关联端点</td><td>页面组件，人员操作另检查记录能力</td></tr>
+              <tr><td>接口</td><td>同一角色的 <code>api:…</code> 和业务动作</td><td>后端校验 HTTP 方法、路由和主体</td></tr>
+              <tr><td>数据范围与字段</td><td>动作范围、组织上限、字段读写</td><td>查询、计数、分页、详情和写入校验</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">角色、菜单与逐条人员授权由永久超级管理员维护。前端用发布后的菜单树渲染各页面的资源。保存策略时检查版本，影响授权的写入用租户修订锁串行化。<a href="05-enterprise-authz-rollout.md">权限中心设计</a></p>
+      </section>
+
+      <section class="paper" id="directory" aria-labelledby="directory-heading">
+        <h2 id="directory-heading">组织同步与企业登录</h2>
+        <p class="intro">同一份目录配置共用认证。人员、组织、组织成员分别配置请求、响应、映射和分页。SSO 用连接器绑定的目录及人员外部 ID 匹配已有账号。</p>
+        <figure>
+          <div class="figure-scroll" tabindex="0" aria-label="同步图，可横向滚动">
+            <svg class="diagram" viewBox="0 0 960 393" role="img" aria-labelledby="sync-title sync-desc">
+              <title id="sync-title">组织同步与外部账号匹配</title>
+              <desc id="sync-desc">共用认证调用人员、组织和成员接口。抽样仅查询人员与组织首份结果，正式任务从目录快照计算差异，高比例禁用须审批，再保存人员来源。企业登录回调验证已绑定目录与人员外部 ID。</desc>
+              <defs><marker id="sync-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#55739d"/></marker></defs>
+              <g class="arrow" marker-end="url(#sync-arrow)">
+                <path d="M154 83V112"/><path d="M154 190V230H205V273"/><path d="M295 150H336"/>
+                <path d="M540 150H576"/><path d="M754 150H785"/>
+                <path d="M860 190V232H442V273"/><path d="M653 317H571"/>
+              </g>
+              <rect class="primary" x="24" y="21" width="271" height="62" rx="9"/>
+              <text class="label" x="40" y="48">统一认证</text><text class="detail" x="40" y="69">连接配置与访问凭据</text>
+              <rect class="node" x="24" y="112" width="271" height="78" rx="9"/>
+              <text class="label" x="40" y="144">人员 / 组织 / 组织成员</text><text class="detail" x="40" y="167">独立请求、响应、字段映射、分页</text>
+              <rect class="node" x="336" y="112" width="204" height="78" rx="9"/>
+              <text class="label" x="352" y="144">正式同步</text><text class="detail" x="352" y="167">River 调用目录同步用例</text>
+              <rect class="warn" x="576" y="112" width="178" height="78" rx="9"/>
+              <text class="label" x="590" y="144">差异与熔断</text><text class="detail" x="590" y="167">超阈值转人工审批</text>
+              <rect class="ok" x="785" y="112" width="151" height="78" rx="9"/>
+              <text class="label" x="800" y="144">保存来源</text><text class="small" x="800" y="167">sync_config_id</text>
+              <rect class="node" x="24" y="273" width="271" height="83" rx="9"/>
+              <text class="label" x="40" y="305">抽样预览</text><text class="detail" x="40" y="330">人员和组织首份结果 · 只读</text>
+              <rect class="ok" x="332" y="273" width="239" height="83" rx="9"/>
+              <text class="label" x="348" y="305">匹配已有账号</text><text class="detail" x="348" y="330">目录一致、外部 ID 一致、启用</text>
+              <rect class="primary" x="653" y="273" width="283" height="83" rx="9"/>
+              <text class="label" x="670" y="305">SSO 登录回调</text><text class="detail" x="670" y="330">校验 state、换码、取得身份字段</text>
+            </svg>
+          </div>
+          <figcaption>抽样受页大小、条数、响应体和超时限制，跳过逐组织成员请求。正式同步按目录归属限定缺失停用范围。<a href="03-orgsync-protocol.md">同步协议</a></figcaption>
+        </figure>
+        <div class="cols">
+          <div class="cell"><h3>接入企业登录（RP）</h3><p>员工通过 OIDC / OAuth2 连接器完成认证，连接器声明的 external_id 字段与通讯录同步写入的人员外部 ID 对齐。允许自注册时，新账号仅获得普通用户角色。</p></div>
+          <div class="cell"><h3>为应用提供登录（OP）</h3><p><code>admin-web</code> 支撑管理后台会话。<code>portal-web</code> 为员工门户接入预留。<code>demo-service</code> 在调试模式下预置，用于演示服务间认证。</p></div>
+        </div>
+      </section>
+
+      <section class="paper" id="models" aria-labelledby="model-heading">
+        <h2 id="model-heading">动态模型设计器与台账</h2>
+        <p class="intro">模型定义包含字段、默认值、校验规则和存储方式。发布后，台账通过元数据渲染可见字段和操作。权限目录按模型 ID 登记读、维护、删除与各端点。</p>
+        <figure>
+          <div class="figure-scroll" tabindex="0" aria-label="动态模型图，可横向滚动">
+            <svg class="diagram" viewBox="0 0 960 276" role="img" aria-labelledby="meta-title meta-desc">
+              <title id="meta-title">模型从定义到台账</title>
+              <desc id="meta-desc">设计器保存草稿并发布，发布得到模型 ID 和授权资源。台账请求先做权限与字段校验，按存储策略写入 JSONB 或独立物理表。</desc>
+              <defs><marker id="meta-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#55739d"/></marker></defs>
+              <g class="arrow" marker-end="url(#meta-arrow)">
+                <path d="M232 92H259"/><path d="M466 92H502"/><path d="M702 93H727V57H752"/><path d="M727 93V151H752"/>
+                <path class="dashed" d="M846 90V117"/><path d="M362 128V186H500"/>
+              </g>
+              <rect class="node" x="23" y="57" width="209" height="71" rx="9"/>
+              <text class="label" x="39" y="86">保存模型草稿</text><text class="detail" x="39" y="108">字段、默认值与校验</text>
+              <rect class="primary" x="259" y="57" width="207" height="71" rx="9"/>
+              <text class="label" x="277" y="86">发布模型</text><text class="detail" x="277" y="108">登记动作和端点权限</text>
+              <rect class="ok" x="502" y="57" width="200" height="71" rx="9"/>
+              <text class="label" x="518" y="86">业务台账</text><text class="detail" x="518" y="108">AccessPlan + 字段与规则</text>
+              <rect class="node" x="752" y="23" width="184" height="67" rx="9"/>
+              <text class="label" x="768" y="53">JSONB</text><text class="detail" x="768" y="75">通用记录表</text>
+              <rect class="node" x="752" y="117" width="184" height="67" rx="9"/>
+              <text class="label" x="768" y="147">独立物理表</text><text class="detail" x="768" y="169">固化迁移后切换</text>
+              <rect class="node" x="500" y="155" width="202" height="66" rx="9"/>
+              <text class="label" x="516" y="182">角色策略</text><text class="detail" x="516" y="203">按模型授予接口与范围</text>
+              <text class="small" x="23" y="251">同一模型名称重建时使用新的模型 ID，权限点随之变化。</text>
+            </svg>
+          </div>
+          <figcaption>读取与计数复用同一范围，变更归属时校验原记录和新记录。沙箱解释白名单表达式，复杂规则使用 Go Hook。<a href="04-dynamic-model-design.md">动态模型设计</a></figcaption>
+        </figure>
+      </section>
+
+      <section class="paper" id="deploy" aria-labelledby="deploy-heading">
+        <h2 id="deploy-heading">部署与验收</h2>
+        <div class="table-scroll" tabindex="0" aria-label="部署对照表">
+          <table>
+            <thead><tr><th scope="col">层</th><th scope="col">Standalone</th><th scope="col">Distributed</th></tr></thead>
+            <tbody>
+              <tr><td>前端</td><td>Go 单二进制托管构建产物</td><td>Nginx 托管静态文件，APISIX 转发 API</td></tr>
+              <tr><td>存储与作业</td><td>PostgreSQL + River</td><td>PostgreSQL + River</td></tr>
+              <tr><td>驱动默认</td><td>内存缓存、限流、事件总线，PG KV 和锁</td><td>Redis 缓存、限流、事件总线、KV 和锁</td></tr>
+              <tr><td>配置</td><td colspan="2">后端使用 <code>FDE_*</code> 覆盖 YAML，前端从 <code>/config.js</code> 读取 API 地址和签发者地址。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cols">
+          <div class="cell"><h3>浏览器验收</h3><p>管理员直登进入首页。有效回跳进入原页面。同步配置和企业登录新增使用右侧抽屉。人员授权可清除组织范围。</p></div>
+          <div class="cell"><h3>隔离库验收</h3><p>组织权限覆盖接口准入、行范围和字段。四类凭据调用身份及组织查询，越权请求拒绝。目录测试覆盖不同分页协议、共享认证和抽样限制。</p></div>
+        </div>
+      </section>
+
+      <section class="paper" id="review" aria-labelledby="review-heading">
+        <h2 id="review-heading">架构评审</h2>
+        <p class="intro">保留模块化单体。优先改动会影响授权一致性和生产数据的用例。</p>
+        <article class="finding">
+          <h3><span class="priority">优先</span>统一 Agent 的授权语义</h3>
+          <p>普通端点允许没有独立角色的 Agent 在委托人权限内执行。记录级端点要求 Agent 有自己的角色绑定，现有凭据绑定入口支持 API 密钥和服务账号。</p>
+          <p>明确 Agent 是否需要登记和授予独立角色。把两类端点的决定集中到 Authz，并用同一个 Agent 分别验证组织查询、人员数据和撤销后的访问。</p>
+          <p class="ref"><a href="../server/internal/modules/authz/application/access.go">AccessPlan</a> · <a href="../server/internal/modules/authz/application/policies.go">凭据绑定</a></p>
+        </article>
+        <article class="finding">
+          <h3><span class="priority">优先</span>给目录审批补上快照版本</h3>
+          <p>正式同步在事务外计算差异。审批读取历史快照后直接应用，人员和配置在等待期间可能变化。</p>
+          <p>记录待审批快照的目录配置版本，在应用事务中重算差异。配置变化或范围超出审批记录时重新生成待审批项。覆盖双作业重叠和审批重放。</p>
+          <p class="ref"><a href="../server/internal/modules/orgsync/application/service.go">同步与审批用例</a></p>
+        </article>
+        <article class="finding">
+          <h3><span class="priority next">下一步</span>让模型发布可恢复</h3>
+          <p>模型定义更新后才登记动态权限。目录同步出错时，数据库模型状态可能已显示为已发布。多实例还需要同步各自的内存目录。</p>
+          <p>让发布状态和权限版本拥有同一次持久化提交，为每个实例提供版本追赶。覆盖发布中断、重复发布与双实例台账发现。</p>
+          <p class="ref"><a href="../server/internal/modules/meta/application/service.go">发布用例</a> · <a href="../server/internal/modules/meta/application/ledger_authz.go">动态权限</a></p>
+        </article>
+        <article class="finding">
+          <h3><span class="priority next">下一步</span>集中管理同步凭据</h3>
+          <p>同步凭据和普通目录参数使用同一个 JSON 配置对象，列表读取和保存响应走不同的投影逻辑。</p>
+          <p>统一配置返回的凭据脱敏与保存语义，分离凭据的读取和轮换记录。新增、更新和列表用同一组接口用例验证。</p>
+          <p class="ref"><a href="../server/internal/modules/orgsync/infrastructure/gorm_repo.go">同步配置存储</a> · <a href="../server/internal/modules/orgsync/interfaces/http/handler.go">同步配置接口</a></p>
+        </article>
+        <figure>
+          <div class="figure-scroll" tabindex="0" aria-label="Agent 授权改进图，可横向滚动">
+            <svg class="diagram" viewBox="0 0 960 229" role="img" aria-labelledby="review-title review-desc">
+              <title id="review-title">Agent 授权的现状与目标</title>
+              <desc id="review-desc">同一 Agent 请求走两类端点的不同策略。目标是 Authz 使用一份委托准入规则，分别输出端点判定和数据计划。</desc>
+              <defs><marker id="review-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#55739d"/></marker></defs>
+              <rect class="group" x="15" y="13" width="448" height="202" rx="9"/>
+              <rect class="group" x="497" y="13" width="448" height="202" rx="9"/>
+              <text class="section" x="33" y="41">当前实现</text><text class="section" x="515" y="41">建议方案</text>
+              <g class="arrow" marker-end="url(#review-arrow)">
+                <path d="M173 121H195V86H224"/><path d="M195 121V163H224"/>
+                <path d="M710 111V150"/>
+              </g>
+              <rect class="node" x="33" y="93" width="140" height="56" rx="8"/>
+              <text class="label" x="47" y="126">Agent 凭据</text>
+              <rect class="warn" x="224" y="58" width="221" height="56" rx="8"/>
+              <text class="detail" x="239" y="90">普通端点的委托策略</text>
+              <rect class="warn" x="224" y="134" width="221" height="56" rx="8"/>
+              <text class="detail" x="239" y="166">记录级端点的独立授权</text>
+              <rect class="primary" x="515" y="58" width="412" height="53" rx="8"/>
+              <text class="label" x="532" y="89">Authz 统一委托准入与范围交集</text>
+              <rect class="ok" x="515" y="150" width="412" height="49" rx="8"/>
+              <text class="detail" x="532" y="179">端点准入、记录范围与可读写字段</text>
+            </svg>
+          </div>
+        </figure>
+      </section>
+    </main>
+  </div>
+  <footer class="wrap">Go React Admin · 架构设计与评审</footer>
+</body>
+</html>

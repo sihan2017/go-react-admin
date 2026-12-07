@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:16-alpine
+    container_name: fde-postgres
+    environment:
+      POSTGRES_DB: ${FDE_PG_DB:-go_react_admin}
+      POSTGRES_USER: ${FDE_PG_USER:-app}
+      POSTGRES_PASSWORD: ${FDE_PG_PASSWORD:-change_me}
+    ports:
+      - "${FDE_PG_PORT:-5433}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FDE_PG_USER:-app} -d ${FDE_PG_DB:-go_react_admin}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: public.ecr.aws/docker/library/redis:7-alpine
+    container_name: fde-redis
+    profiles: ["distributed"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    container_name: fde-api
+    profiles: ["distributed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      FDE_MODE: distributed
+      FDE_WEB_EMBED: "false"
+      FDE_CACHE_DRIVER: redis
+      FDE_KV_DRIVER: redis
+      FDE_RATELIMIT_DRIVER: redis
+      FDE_EVENTBUS_DRIVER: redis
+      FDE_LOCKER_DRIVER: redis
+      FDE_DATABASE_DSN: "postgres://${FDE_PG_USER:-app}:${FDE_PG_PASSWORD:-change_me}@postgres:5432/${FDE_PG_DB:-go_react_admin}?sslmode=disable"
+      FDE_REDIS_ADDR: "redis:6379"
+      FDE_AUTH_ISSUER: "http://localhost:9080"
+      FDE_GATEWAY_ENABLED: "true"
+      FDE_GATEWAY_VERIFY_MODE: "both"
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: ..
+      dockerfile: web/admin/Dockerfile
+    container_name: fde-web
+    profiles: ["distributed"]
+    depends_on:
+      - api
+    ports:
+      - "8081:80"
+
+  apisix:
+    image: apache/apisix:3.9.1-debian
+    container_name: fde-apisix
+    profiles: ["distributed"]
+    depends_on:
+      - api
+      - web
+    environment:
+      APISIX_STAND_ALONE: "true"
+    volumes:
+      - ./apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+      - ./apisix/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+    ports:
+      - "9080:9080"
+      - "9180:9180"
+
+volumes:
+  pg_data:
+  redis_data:

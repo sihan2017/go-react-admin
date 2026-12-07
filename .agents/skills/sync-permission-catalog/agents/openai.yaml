@@ -1,0 +1,4 @@
+interface:
+  display_name: "同步权限目录"
+  short_description: "同步菜单、接口、控件、字段和数据权限，核对角色授权的行为"
+  default_prompt: "用 $sync-permission-catalog 核对本次改动的资源、权限登记和运行时校验。"

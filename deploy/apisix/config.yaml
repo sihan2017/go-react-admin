@@ -1,0 +1,18 @@
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml
+
+apisix:
+  node_listen: 9080
+  enable_ipv6: false
+  enable_admin: false
+  allow_admin:
+    - 127.0.0.0/24
+
+nginx_config:
+  # Request errors can contain the request target; keep only process-level
+  # emergencies and disable access logs rather than recording query strings.
+  error_log_level: emerg
+  http:
+    enable_access_log: false
