@@ -51,6 +51,10 @@ make db-up-full
 - [集团组织同步协议](docs/03-orgsync-protocol.md)
 - [二期动态模型设计](docs/04-dynamic-model-design.md)
 
+## 参与贡献
+
+提交 PR 前请阅读[贡献指南](CONTRIBUTING.md)，其中包含本地开发流程、架构约束和提交前检查清单。
+
 ## 许可
 
 基于 [MIT License](LICENSE) 开源。前端管理端源自 [shadcn-admin](https://github.com/satnaing/shadcn-admin)，同样采用 MIT 许可。
